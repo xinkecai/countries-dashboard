@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "serve": "live-server --port=3000 --open=./vanilla-js/treemap.html --watch=./vanilla-js/"
   },
   "dependencies": {
     "bootstrap": "^5.3.8",
@@ -16,6 +17,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.0.2",
+    "live-server": "^1.2.2",
     "vite": "^7.3.1"
   }
 }

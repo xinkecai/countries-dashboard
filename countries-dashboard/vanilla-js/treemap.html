@@ -4,179 +4,54 @@
 <meta charset="UTF-8">
 <title>Population Treemap</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@700;800&display=swap');
-
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
   :root {
-    --bg:      #0b0c0f;
-    --surface: #13151a;
-    --border:  #1e2128;
-    --text:    #e8eaf0;
-    --muted:   #6b7280;
-    --accent:  #f0c040;
+    --bg: #0b0c0f; --surface: #13151a; --border: #1e2128;
+    --text: #e8eaf0; --muted: #6b7280; --accent: #f0c040;
   }
-
   body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: 'DM Mono', monospace;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    padding: 24px;
-    gap: 16px;
+    background: var(--bg); color: var(--text);
+    font-family: 'Courier New', monospace;
+    min-height: 100vh; display: flex; flex-direction: column;
+    padding: 24px; gap: 16px;
   }
-
-  header {
-    display: flex;
-    align-items: baseline;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
-
-  h1 {
-    font-family: 'Syne', sans-serif;
-    font-size: 1.6rem;
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    color: var(--text);
-  }
-
-  .year-badge {
-    font-family: 'Syne', sans-serif;
-    font-size: 2.8rem;
-    font-weight: 800;
-    color: var(--accent);
-    line-height: 1;
-    min-width: 80px;
-    transition: opacity 0.15s;
-  }
-
-  .controls {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    flex-wrap: wrap;
-  }
-
+  header { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+  h1 { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; }
+  .year-badge { font-size: 2.8rem; font-weight: 800; color: var(--accent); line-height: 1; min-width: 80px; }
+  .controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   .btn {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    color: var(--text);
-    padding: 7px 18px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-family: 'DM Mono', monospace;
-    font-size: 0.78rem;
-    letter-spacing: 0.06em;
-    transition: background 0.15s, border-color 0.15s;
+    background: var(--surface); border: 1px solid var(--border); color: var(--text);
+    padding: 7px 18px; border-radius: 4px; cursor: pointer;
+    font-family: 'Courier New', monospace; font-size: 0.78rem;
+    letter-spacing: 0.06em; transition: background 0.15s;
   }
-  .btn:hover  { background: #1e2128; border-color: #2e3240; }
+  .btn:hover { background: #1e2128; }
   .btn.active { background: var(--accent); color: #000; border-color: var(--accent); }
-  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
-
-  .seg-group {
-    display: flex;
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    overflow: hidden;
-  }
+  .seg-group { display: flex; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
   .seg-group .btn { border: none; border-radius: 0; border-right: 1px solid var(--border); }
   .seg-group .btn:last-child { border-right: none; }
-
-  .slider-wrap {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex: 1;
-    min-width: 200px;
-  }
-
+  .slider-wrap { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 200px; }
   input[type=range] {
-    -webkit-appearance: none;
-    appearance: none;
-    flex: 1;
-    height: 3px;
-    background: var(--border);
-    border-radius: 2px;
-    outline: none;
-    cursor: pointer;
+    -webkit-appearance: none; appearance: none; flex: 1; height: 3px;
+    background: var(--border); border-radius: 2px; outline: none; cursor: pointer;
   }
   input[type=range]::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 14px; height: 14px;
-    border-radius: 50%;
-    background: var(--accent);
-    cursor: pointer;
+    -webkit-appearance: none; appearance: none;
+    width: 14px; height: 14px; border-radius: 50%; background: var(--accent); cursor: pointer;
   }
-
   .speed-label { font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
-
-  #chart-wrap {
-    flex: 1;
-    position: relative;
-    min-height: 500px;
-  }
-
+  #chart-wrap { flex: 1; position: relative; min-height: 500px; }
   svg { width: 100%; height: 100%; display: block; }
-
-  /* treemap cells */
-  .cell rect {
-    stroke: var(--bg);
-    stroke-width: 2;
-    rx: 3;
-    transition: opacity 0.15s;
-  }
-  .cell rect:hover { opacity: 0.85; cursor: pointer; }
-
-  .cell-label {
-    pointer-events: none;
-    fill: rgba(255,255,255,0.92);
-    font-family: 'DM Mono', monospace;
-    dominant-baseline: middle;
-  }
-  .label-group { font-size: 11px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; }
-  .label-name  { font-size: 10px; }
-  .label-val   { font-size: 9px; fill: rgba(255,255,255,0.6); }
-
-  /* legend */
-  .legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px 20px;
-    padding: 10px 0 0;
-  }
-  .legend-item {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 0.72rem;
-    color: var(--muted);
-    cursor: pointer;
-    transition: color 0.15s;
-  }
-  .legend-item:hover { color: var(--text); }
-  .legend-swatch {
-    width: 12px; height: 12px;
-    border-radius: 2px;
-    flex-shrink: 0;
-  }
-
-  /* tooltip */
+  .cell rect { stroke: var(--bg); stroke-width: 2; }
+  .cell rect:hover { opacity: 0.8; cursor: pointer; }
+  .cell-label { pointer-events: none; fill: rgba(255,255,255,0.92); font-family: 'Courier New', monospace; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px 20px; padding: 10px 0 0; }
+  .legend-item { display: flex; align-items: center; gap: 7px; font-size: 0.72rem; color: var(--muted); }
+  .legend-swatch { width: 12px; height: 12px; border-radius: 2px; flex-shrink: 0; }
   #tooltip {
-    position: fixed;
-    background: rgba(13,15,20,0.97);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 10px 14px;
-    font-size: 0.78rem;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.12s;
-    z-index: 100;
-    max-width: 220px;
+    position: fixed; background: rgba(13,15,20,0.97); border: 1px solid var(--border);
+    border-radius: 6px; padding: 10px 14px; font-size: 0.78rem;
+    pointer-events: none; opacity: 0; transition: opacity 0.12s; z-index: 100; max-width: 220px;
   }
   #tooltip.show { opacity: 1; }
   #tooltip b { color: var(--accent); }
@@ -196,319 +71,251 @@
 
 <div class="controls">
   <div class="seg-group">
-    <button class="btn active" id="btn-continent" onclick="setGroup('continent')">By Region</button>
-    <button class="btn"        id="btn-income"    onclick="setGroup('income')">By Income</button>
+    <button class="btn active" id="btn-continent">By Region</button>
+    <button class="btn"        id="btn-income">By Income</button>
   </div>
-
-  <button class="btn" id="btn-play" onclick="togglePlay()">▶ PLAY</button>
-
+  <button class="btn" id="btn-play">&#9654; PLAY</button>
   <div class="slider-wrap">
     <span class="speed-label">SPEED</span>
-    <input type="range" id="speed-slider" min="400" max="2000" step="100" value="900"
-           oninput="setSpeed(+this.value)">
+    <input type="range" id="speed-slider" min="400" max="2000" step="100" value="900">
   </div>
-
   <div class="slider-wrap">
     <span class="speed-label">YEAR</span>
-    <input type="range" id="year-slider" min="0" max="13" step="1" value="0"
-           oninput="goToFrame(+this.value)">
+    <input type="range" id="year-slider" min="0" max="13" step="1" value="0">
   </div>
 </div>
 
-<div id="chart-wrap">
-  <svg id="chart"></svg>
-</div>
-
+<div id="chart-wrap"><svg id="chart"></svg></div>
 <div class="legend" id="legend"></div>
-
 <div id="tooltip"></div>
 
-<script type="module">
-// ── Load D3 from local node_modules (adjust path relative to your project) ──
-// When running via Live Server from vanilla-js/, the path is:
-import * as d3 from '../node_modules/d3/src/index.js';
+<!-- Single UMD bundle: exposes window.d3, zero sub-module resolution issues -->
+<script src="../public/vendor/d3.min.js"></script>
+<script>
+var appData    = null;
+var groupMode  = 'continent';
+var frameIdx   = 0;
+var playing    = false;
+var timer      = null;
+var speed      = 900;
+var prevLeaves = new Map();
 
-// ── State ────────────────────────────────────────────────────────────────────
-let data       = null;
-let groupMode  = 'continent';   // 'continent' | 'income'
-let frameIdx   = 0;
-let playing    = false;
-let timer      = null;
-let speed      = 900;           // ms per frame
-
-// ── Color scales (deterministic — same group always same color) ──────────────
-const REGION_COLORS = {
-  'East Asia & Pacific':       '#3b82f6',
-  'Europe & Central Asia':     '#8b5cf6',
-  'Latin America & Caribbean': '#f59e0b',
-  'Middle East & North Africa':'#ec4899',
-  'North America':             '#10b981',
-  'South Asia':                '#ef4444',
-  'Sub-Saharan Africa':        '#f97316',
+var REGION_COLORS = {
+  'East Asia & Pacific':        '#3b82f6',
+  'Europe & Central Asia':      '#8b5cf6',
+  'Latin America & Caribbean':  '#f59e0b',
+  'Middle East & North Africa': '#ec4899',
+  'North America':              '#10b981',
+  'South Asia':                 '#ef4444',
+  'Sub-Saharan Africa':         '#f97316'
+};
+var INCOME_COLORS = {
+  'High income':         '#22d3ee',
+  'Upper middle income': '#a78bfa',
+  'Lower middle income': '#fb923c',
+  'Low income':          '#f87171',
+  'Not classified':      '#6b7280'
 };
 
-const INCOME_COLORS = {
-  'High income':          '#22d3ee',
-  'Upper middle income':  '#a78bfa',
-  'Lower middle income':  '#fb923c',
-  'Low income':           '#f87171',
-  'Not classified':       '#6b7280',
-};
-
-function groupColor(name, mode) {
-  return mode === 'continent'
+function groupColor(name) {
+  return groupMode === 'continent'
     ? (REGION_COLORS[name] || '#6b7280')
     : (INCOME_COLORS[name] || '#6b7280');
 }
 
-// Lighter shade for country cells within group
-function countryColor(groupName, mode) {
-  const base = groupColor(groupName, mode);
-  return base; // D3 opacity on rect handles it
-}
-
-// ── Load data ────────────────────────────────────────────────────────────────
-async function loadData() {
-  // Try relative paths for both vanilla-js/ and root contexts
-  const paths = [
-    '../public/data/treemap_population.json',
-    './public/data/treemap_population.json',
-    '/public/data/treemap_population.json',
-  ];
-  for (const p of paths) {
-    try {
-      const r = await fetch(p);
-      if (r.ok) return await r.json();
-    } catch(_) {}
-  }
-  throw new Error('Could not load treemap_population.json. Make sure to run via Live Server from the project root.');
-}
-
-// ── Treemap layout ───────────────────────────────────────────────────────────
-const svg    = d3.select('#chart');
-const svgEl  = document.getElementById('chart');
-let   width  = 0;
-let   height = 0;
+var svg   = d3.select('#chart');
+var svgEl = document.getElementById('chart');
+var width = 0, height = 0;
 
 function getDims() {
-  const rect = svgEl.parentElement.getBoundingClientRect();
+  var rect = svgEl.parentElement.getBoundingClientRect();
   width  = Math.max(rect.width,  400);
   height = Math.max(rect.height, 480);
-  svg.attr('viewBox', `0 0 ${width} ${height}`);
-}
-
-function buildTreemap(rootData) {
-  const root = d3.hierarchy(rootData)
-    .sum(d => d.value || 0)
-    .sort((a, b) => b.value - a.value);
-
-  d3.treemap()
-    .size([width, height])
-    .paddingOuter(4)
-    .paddingTop(22)
-    .paddingInner(2)
-    .round(true)
-    (root);
-
-  return root;
+  svg.attr('viewBox', '0 0 ' + width + ' ' + height);
 }
 
 function fmt(n) {
-  if (n >= 1e9) return (n/1e9).toFixed(2) + 'B';
-  if (n >= 1e6) return (n/1e6).toFixed(1) + 'M';
-  if (n >= 1e3) return (n/1e3).toFixed(0) + 'K';
-  return n.toString();
+  if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+  if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+  if (n >= 1e3) return (n / 1e3).toFixed(0) + 'K';
+  return String(n);
 }
 
-// ── Render ────────────────────────────────────────────────────────────────────
-let prevLeaves = new Map();   // name → {x0,y0,x1,y1,value}
-
-function render(yearKey, animate = true) {
-  if (!data) return;
+function render(yearKey, animate) {
+  if (!appData) return;
+  if (animate === undefined) animate = true;
   getDims();
 
-  const groupData = groupMode === 'continent'
-    ? data.byContinent[yearKey]
-    : data.byIncome[yearKey];
-
+  var groupData = groupMode === 'continent'
+    ? appData.byContinent[yearKey]
+    : appData.byIncome[yearKey];
   if (!groupData) return;
 
-  const root   = buildTreemap(groupData);
-  const leaves = root.leaves();
+  var root = d3.hierarchy(groupData)
+    .sum(function(d) { return d.value || 0; })
+    .sort(function(a, b) { return b.value - a.value; });
+
+  d3.treemap()
+    .size([width, height])
+    .paddingOuter(4).paddingTop(22).paddingInner(2)
+    .round(true)(root);
+
+  var leaves = root.leaves();
+  var groups = root.descendants().filter(function(d) { return d.depth === 1; });
 
   document.getElementById('year-display').textContent = yearKey;
-  document.getElementById('year-slider').value = data.years.indexOf(+yearKey);
+  document.getElementById('year-slider').value = appData.years.indexOf(+yearKey);
 
-  const t = d3.transition().duration(animate ? 650 : 0).ease(d3.easeCubicInOut);
+  var t = d3.transition().duration(animate ? 650 : 0).ease(d3.easeCubicInOut);
 
-  // ── Group labels (parent nodes, depth=1) ──────────────────────────────────
-  const groups = root.descendants().filter(d => d.depth === 1);
-
-  // ── Leaves (countries, depth=2) ───────────────────────────────────────────
-  const sel = svg.selectAll('.cell')
-    .data(leaves, d => d.data.code || d.data.name);
+  var sel = svg.selectAll('.cell')
+    .data(leaves, function(d) { return d.data.code || d.data.name; });
 
   // ENTER
-  const enter = sel.enter().append('g').attr('class', 'cell')
-    .attr('transform', d => {
-      const prev = prevLeaves.get(d.data.code);
-      if (prev) return `translate(${prev.x0},${prev.y0})`;
-      return `translate(${d.x0},${d.y0})`;
+  var enter = sel.enter().append('g').attr('class', 'cell')
+    .attr('transform', function(d) {
+      var p = prevLeaves.get(d.data.code);
+      return p ? 'translate(' + p.x0 + ',' + p.y0 + ')' : 'translate(' + d.x0 + ',' + d.y0 + ')';
     });
 
   enter.append('rect')
-    .attr('width',  d => { const p = prevLeaves.get(d.data.code); return p ? p.x1-p.x0 : d.x1-d.x0; })
-    .attr('height', d => { const p = prevLeaves.get(d.data.code); return p ? p.y1-p.y0 : d.y1-d.y0; })
+    .attr('width',  function(d) { var p = prevLeaves.get(d.data.code); return p ? p.x1-p.x0 : d.x1-d.x0; })
+    .attr('height', function(d) { var p = prevLeaves.get(d.data.code); return p ? p.y1-p.y0 : d.y1-d.y0; })
     .attr('rx', 3)
-    .attr('fill',   d => countryColor(d.parent.data.name, groupMode))
+    .attr('fill', function(d) { return groupColor(d.parent.data.name); })
     .attr('opacity', 0.72);
 
-  enter.append('text').attr('class','cell-label label-name')
-    .attr('x', 5).attr('y', '50%')
-    .attr('dominant-baseline','middle');
+  enter.append('text').attr('class', 'cell-label name-label')
+    .attr('x', 5).attr('y', '50%').attr('dominant-baseline', 'middle');
 
-  enter.append('text').attr('class','cell-label label-val')
-    .attr('x', 5).attr('y', 'calc(50% + 13px)');
+  enter.append('text').attr('class', 'cell-label val-label')
+    .attr('x', 5).attr('y', '65%').attr('dominant-baseline', 'middle')
+    .attr('fill', 'rgba(255,255,255,0.5)').attr('font-size', '8px');
 
-  // Tooltip
-  enter.on('mousemove', (event, d) => {
-    const tt = document.getElementById('tooltip');
-    tt.innerHTML = `
-      <b>${d.data.name}</b>
-      <div class="tt-row"><span>Population</span><span>${fmt(d.data.value)}</span></div>
-      <div class="tt-row"><span>Region</span><span>${d.data.region}</span></div>
-      <div class="tt-row"><span>Income</span><span>${d.data.income || '—'}</span></div>
-      <div class="tt-row"><span>Share</span><span>${(d.value/root.value*100).toFixed(1)}%</span></div>
-    `;
+  var tt = document.getElementById('tooltip');
+  enter.on('mousemove', function(event, d) {
+    tt.innerHTML = '<b>' + d.data.name + '</b>' +
+      '<div class="tt-row"><span>Population</span><span>' + fmt(d.data.value) + '</span></div>' +
+      '<div class="tt-row"><span>Region</span><span>' + (d.data.region || '—') + '</span></div>' +
+      '<div class="tt-row"><span>Income</span><span>' + (d.data.income || '—') + '</span></div>' +
+      '<div class="tt-row"><span>World share</span><span>' + (d.value / root.value * 100).toFixed(1) + '%</span></div>';
     tt.classList.add('show');
     tt.style.left = (event.clientX + 14) + 'px';
     tt.style.top  = (event.clientY - 10) + 'px';
-  }).on('mouseleave', () => {
-    document.getElementById('tooltip').classList.remove('show');
-  });
+  }).on('mouseleave', function() { tt.classList.remove('show'); });
 
-  // UPDATE + ENTER transition
-  const merged = enter.merge(sel);
+  // MERGE + TRANSITION
+  var merged = enter.merge(sel);
 
   merged.transition(t)
-    .attr('transform', d => `translate(${d.x0},${d.y0})`);
+    .attr('transform', function(d) { return 'translate(' + d.x0 + ',' + d.y0 + ')'; });
 
   merged.select('rect').transition(t)
-    .attr('width',  d => Math.max(0, d.x1 - d.x0))
-    .attr('height', d => Math.max(0, d.y1 - d.y0))
-    .attr('fill',   d => countryColor(d.parent.data.name, groupMode));
+    .attr('width',  function(d) { return Math.max(0, d.x1 - d.x0); })
+    .attr('height', function(d) { return Math.max(0, d.y1 - d.y0); })
+    .attr('fill', function(d) { return groupColor(d.parent.data.name); });
 
-  merged.select('.label-name').text(d => {
-    const w = d.x1 - d.x0, h = d.y1 - d.y0;
-    if (w < 30 || h < 18) return '';
-    if (w < 60) return d.data.code;
+  merged.select('.name-label').text(function(d) {
+    var w = d.x1 - d.x0, h = d.y1 - d.y0;
+    if (w < 28 || h < 16) return '';
+    if (w < 55) return d.data.code;
     return d.data.name;
-  }).attr('font-size', d => {
-    const w = d.x1 - d.x0;
-    return w < 80 ? '8px' : '10px';
-  });
+  }).attr('font-size', function(d) { return (d.x1 - d.x0) < 80 ? '8px' : '10px'; });
 
-  merged.select('.label-val').text(d => {
-    const w = d.x1 - d.x0, h = d.y1 - d.y0;
-    if (w < 50 || h < 30) return '';
+  merged.select('.val-label').text(function(d) {
+    var w = d.x1 - d.x0, h = d.y1 - d.y0;
+    if (w < 48 || h < 30) return '';
     return fmt(d.data.value);
   });
 
-  // EXIT
-  sel.exit().transition(t)
-    .attr('opacity', 0)
-    .remove();
+  sel.exit().transition(t).attr('opacity', 0).remove();
 
-  // ── Group header labels ───────────────────────────────────────────────────
+  // Group header labels
   svg.selectAll('.group-label').remove();
-  for (const g of groups) {
-    if (g.x1 - g.x0 < 60) continue;
+  groups.forEach(function(g) {
+    if (g.x1 - g.x0 < 60) return;
     svg.append('text')
-      .attr('class', 'cell-label group-label label-group')
-      .attr('x', g.x0 + 6)
-      .attr('y', g.y0 + 14)
-      .attr('fill', groupColor(g.data.name, groupMode))
-      .attr('font-size', '10px')
+      .attr('class', 'cell-label group-label')
+      .attr('x', g.x0 + 6).attr('y', g.y0 + 14)
+      .attr('fill', groupColor(g.data.name))
+      .attr('font-size', '10px').attr('font-weight', '600')
       .text(g.data.name.toUpperCase());
-  }
+  });
 
-  // Save positions for next transition
-  prevLeaves = new Map(leaves.map(d => [d.data.code, { x0:d.x0, x1:d.x1, y0:d.y0, y1:d.y1 }]));
+  prevLeaves = new Map(leaves.map(function(d) {
+    return [d.data.code, { x0: d.x0, x1: d.x1, y0: d.y0, y1: d.y1 }];
+  }));
 
-  updateLegend(groupData.children.map(g => g.name));
-}
-
-// ── Legend ────────────────────────────────────────────────────────────────────
-function updateLegend(groupNames) {
-  const legend = document.getElementById('legend');
-  legend.innerHTML = groupNames.map(name => `
-    <div class="legend-item">
-      <div class="legend-swatch" style="background:${groupColor(name, groupMode)}"></div>
-      <span>${name}</span>
-    </div>
-  `).join('');
+  var legend = document.getElementById('legend');
+  legend.innerHTML = groupData.children.map(function(g) {
+    return '<div class="legend-item">' +
+      '<div class="legend-swatch" style="background:' + groupColor(g.name) + '"></div>' +
+      '<span>' + g.name + '</span></div>';
+  }).join('');
 }
 
 // ── Playback ──────────────────────────────────────────────────────────────────
 function step() {
-  frameIdx = (frameIdx + 1) % data.years.length;
-  render(data.years[frameIdx]);
-  if (frameIdx === data.years.length - 1) stopPlay();
+  frameIdx = (frameIdx + 1) % appData.years.length;
+  render(appData.years[frameIdx]);
+  if (frameIdx === appData.years.length - 1) stopPlay();
 }
-
-window.togglePlay = function() {
-  playing ? stopPlay() : startPlay();
-};
-
 function startPlay() {
-  if (frameIdx >= data.years.length - 1) frameIdx = 0;
+  if (frameIdx >= appData.years.length - 1) frameIdx = 0;
   playing = true;
-  document.getElementById('btn-play').textContent = '⏹ STOP';
+  document.getElementById('btn-play').textContent = '\u23f9 STOP';
   timer = setInterval(step, speed);
 }
-
 function stopPlay() {
   playing = false;
   clearInterval(timer);
-  document.getElementById('btn-play').textContent = '▶ PLAY';
+  document.getElementById('btn-play').textContent = '\u25b6 PLAY';
 }
 
-window.goToFrame = function(idx) {
-  stopPlay();
-  frameIdx = idx;
-  render(data.years[frameIdx]);
-};
-
-window.setSpeed = function(ms) {
-  speed = ms;
+// ── Controls ──────────────────────────────────────────────────────────────────
+document.getElementById('btn-play').addEventListener('click', function() {
+  playing ? stopPlay() : startPlay();
+});
+document.getElementById('btn-continent').addEventListener('click', function() {
+  groupMode = 'continent'; prevLeaves.clear();
+  document.getElementById('btn-continent').classList.add('active');
+  document.getElementById('btn-income').classList.remove('active');
+  render(appData.years[frameIdx], false);
+});
+document.getElementById('btn-income').addEventListener('click', function() {
+  groupMode = 'income'; prevLeaves.clear();
+  document.getElementById('btn-continent').classList.remove('active');
+  document.getElementById('btn-income').classList.add('active');
+  render(appData.years[frameIdx], false);
+});
+document.getElementById('year-slider').addEventListener('input', function() {
+  stopPlay(); frameIdx = +this.value;
+  render(appData.years[frameIdx]);
+});
+document.getElementById('speed-slider').addEventListener('input', function() {
+  speed = +this.value;
   if (playing) { clearInterval(timer); timer = setInterval(step, speed); }
-};
+});
+window.addEventListener('resize', function() {
+  getDims(); render(appData.years[frameIdx], false);
+});
 
-window.setGroup = function(mode) {
-  groupMode = mode;
-  prevLeaves.clear();
-  document.getElementById('btn-continent').classList.toggle('active', mode === 'continent');
-  document.getElementById('btn-income').classList.toggle('active',    mode === 'income');
-  render(data.years[frameIdx], false);
-};
-
-// ── Init ──────────────────────────────────────────────────────────────────────
-(async () => {
-  try {
-    data = await loadData();
+// ── Boot ──────────────────────────────────────────────────────────────────────
+fetch('../public/data/treemap_population.json')
+  .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+  .then(function(data) {
+    appData = data;
     getDims();
-    render(data.years[0], false);
-    window.addEventListener('resize', () => { getDims(); render(data.years[frameIdx], false); });
-  } catch (e) {
+    render(appData.years[0], false);
+  })
+  .catch(function(err) {
     document.getElementById('chart-wrap').innerHTML =
-      `<div style="color:#ef4444;padding:40px;font-size:0.85rem">
-        ⚠️ ${e.message}<br><br>
-        Make sure to:<br>
-        1. Run <code>node scripts/prepare-data.mjs</code> first<br>
-        2. Serve via Live Server from the <b>project root</b> (not from vanilla-js/)
-      </div>`;
-  }
-})();
+      '<div style="color:#ef4444;padding:40px;font-size:0.85rem">' +
+      '\u26a0\ufe0f Could not load data.<br><br>' +
+      '1. Run: <code>node scripts/prepare-data.mjs</code><br>' +
+      '2. Run: <code>npm run serve</code> from project root<br>' +
+      'Error: ' + err.message + '</div>';
+  });
 </script>
 </body>
 </html>
