@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "serve": "live-server --port=3000 --open=./vanilla-js/treemap.html --watch=./vanilla-js/"
+    "serve": "live-server --port=3000 --open=./vanilla-js --watch=./vanilla-js/"
   },
   "dependencies": {
     "bootstrap": "^5.3.8",
