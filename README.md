@@ -1,6 +1,2 @@
-[![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/qIHi_jIM)
-# README
-
-The [ASSIGNMENT.md](./ASSIGNMENT.md) contains the Rubric.
-
-Document your submission in [SUBMISSION.md](./SUBMISSION.md).
+# Countries Dashboard
+See the inner [README.md](countries-dashboard/README.md) for instructions on how to run the dashboard and see [documentation of AI usage](SUBMISSION.md) in the project.
