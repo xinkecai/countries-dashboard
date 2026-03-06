@@ -20,11 +20,21 @@ const scatter = JSON.parse(fs.readFileSync(path.join(OUT, 'scatter_all_years.jso
 const YEARS   = [...new Set(scatter.map(d => d.year))].sort((a, b) => a - b)
 const METRICS = ['gdp', 'gdpPerCapita', 'population', 'lifeExp', 'fertility']
 
+// Some countries have code as name in source data — override with correct names
+const NAME_FIX = {
+  CHN: 'China',
+  EGY: 'Egypt',
+  MMR: 'Myanmar',
+  ZWE: 'Zimbabwe',
+  AFG: 'Afghanistan',
+}
+
 // Build country list with metadata
 const byCode = {}
 scatter.forEach(d => {
   if (!byCode[d.code]) {
-    byCode[d.code] = { code: d.code, name: d.name, region: d.region, income: d.income, series: {} }
+    const name = NAME_FIX[d.code] || d.name
+    byCode[d.code] = { code: d.code, name, region: d.region, income: d.income, series: {} }
   }
   const row = {}
   METRICS.forEach(m => { row[m] = d[m] ?? null })
