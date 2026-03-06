@@ -1,19 +1,44 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
-import Home from './pages/Home.vue'
-import ChartPage1 from './pages/ChartPage1.vue'
-import ChartPage2 from './pages/ChartPage2.vue'
-import ChartPage3 from './pages/ChartPage3.vue'
-import ChartPage4 from './pages/ChartPage4.vue'
 
 const routes = [
-  { path: '/', component: Home },
-  { path: '/chart1', component: ChartPage1 },
-  { path: '/chart2', component: ChartPage2 },
-  { path: '/chart3', component: ChartPage3 },
-  { path: '/chart4', component: ChartPage4 },
+  {
+    path: '/',
+    component: () => import('./pages/HomePage.vue'),
+    meta: { title: 'Home' },
+  },
+  {
+    path: '/chart1',
+    component: () => import('./pages/ChartPage1.vue'),
+    meta: { title: 'Population Treemap' },
+  },
+  {
+    path: '/chart2',
+    component: () => import('./pages/ChartPage2.vue'),
+    meta: { title: 'World Economy Sunburst' },
+  },
+  {
+    path: '/chart3',
+    component: () => import('./pages/ChartPage3.vue'),
+    meta: { title: 'GDP & Population by Region' },
+  },
+  {
+    path: '/chart4',
+    component: () => import('./pages/ChartPage4.vue'),
+    meta: { title: 'Country Comparison' },
+  },
 ]
 
-export default createRouter({
+const router = createRouter({
   history: createWebHashHistory(),
-  routes
+  routes,
+  scrollBehavior: () => ({ top: 0 }),
 })
+
+// Update page title on navigation
+router.afterEach(to => {
+  document.title = to.meta.title
+    ? `${to.meta.title} · Countries Dashboard`
+    : 'Countries Dashboard'
+})
+
+export default router
