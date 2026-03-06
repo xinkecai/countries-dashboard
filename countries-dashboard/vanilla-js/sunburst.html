@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>World Economy Sunburst</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0d0f14; --surface: #13151c; --border: #1f2330;
+    --text: #e2e8f0; --muted: #64748b; --accent: #f0c040;
+  }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: 'Courier New', monospace;
+    min-height: 100vh; display: flex; flex-direction: column;
+    padding: 20px; gap: 14px;
+  }
+  header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; }
+  .title-block h1 { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em; }
+  .title-block p  { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+
+  .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+  .btn {
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); padding: 6px 14px; border-radius: 4px;
+    cursor: pointer; font-family: 'Courier New', monospace;
+    font-size: 0.75rem; letter-spacing: 0.05em; transition: background 0.15s;
+  }
+  .btn:hover  { background: var(--border); }
+  .btn.active { background: var(--accent); color: #000; border-color: var(--accent); }
+
+  .seg-group { display: flex; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+  .seg-group .btn { border: none; border-radius: 0; border-right: 1px solid var(--border); }
+  .seg-group .btn:last-child { border-right: none; }
+
+  select {
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); padding: 6px 10px; border-radius: 4px;
+    font-family: 'Courier New', monospace; font-size: 0.75rem; cursor: pointer;
+  }
+
+  .main { display: flex; gap: 20px; flex: 1; min-height: 0; }
+
+  #chart-wrap {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    min-height: 540px; position: relative;
+  }
+
+  svg { overflow: visible; }
+
+  /* arc styles via D3 */
+  .arc path {
+    stroke: var(--bg); stroke-width: 1.5px;
+    transition: opacity 0.2s;
+    cursor: pointer;
+  }
+  .arc path:hover { opacity: 0.85; stroke-width: 2.5px; stroke: #fff; }
+
+  .arc-label {
+    pointer-events: none;
+    font-family: 'Courier New', monospace;
+    fill: rgba(255,255,255,0.9);
+    font-weight: 600;
+  }
+
+  /* centre info panel */
+  .centre-text { pointer-events: none; text-anchor: middle; font-family: 'Courier New', monospace; }
+
+  /* sidebar */
+  .sidebar {
+    width: 220px; flex-shrink: 0;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+
+  .info-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 6px; padding: 14px; font-size: 0.75rem;
+  }
+  .info-card .ic-title {
+    font-size: 0.8rem; font-weight: 700; color: var(--accent);
+    margin-bottom: 8px; letter-spacing: 0.03em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .ic-row { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); margin-top: 4px; }
+  .ic-row span:last-child { color: var(--text); font-weight: 600; }
+  .ic-divider { border: none; border-top: 1px solid var(--border); margin: 8px 0; }
+
+  .breadcrumb {
+    display: flex; flex-wrap: wrap; gap: 4px; align-items: center;
+    font-size: 0.7rem; color: var(--muted);
+  }
+  .bc-item { cursor: pointer; color: var(--accent); }
+  .bc-item:hover { text-decoration: underline; }
+  .bc-sep { color: var(--muted); }
+
+  .legend { display: flex; flex-direction: column; gap: 5px; font-size: 0.7rem; }
+  .legend-item { display: flex; align-items: center; gap: 7px; color: var(--muted); }
+  .legend-swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+  #tooltip {
+    position: fixed; background: rgba(10,11,16,0.97);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 10px 14px; font-size: 0.75rem; font-family: 'Courier New', monospace;
+    pointer-events: none; opacity: 0; transition: opacity 0.1s;
+    z-index: 100; max-width: 230px; color: var(--text);
+  }
+  #tooltip.show { opacity: 1; }
+  #tooltip b { color: var(--accent); display: block; margin-bottom: 5px; font-size: 0.8rem; }
+  .tt-row { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); margin-top: 3px; }
+  .tt-row span:last-child { color: var(--text); }
+
+  .hint { font-size: 0.68rem; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-block">
+    <h1>World Economy Sunburst</h1>
+    <p>Region → Income Group → Country &nbsp;·&nbsp; Arc size = GDP &nbsp;·&nbsp; Click to zoom</p>
+  </div>
+  <div class="controls">
+    <label style="font-size:0.75rem;color:var(--muted)">YEAR</label>
+    <select id="year-select"></select>
+
+    <label style="font-size:0.75rem;color:var(--muted)">COLOR</label>
+    <div class="seg-group" id="color-mode-group">
+      <button class="btn active" data-mode="region">Region</button>
+      <button class="btn" data-mode="gdpPerCapita">GDP/cap</button>
+      <button class="btn" data-mode="lifeExp">Life Exp</button>
+      <button class="btn" data-mode="fertility">Fertility</button>
+    </div>
+
+    <button class="btn" id="btn-reset">↺ RESET</button>
+  </div>
+</header>
+
+<div class="main">
+  <div id="chart-wrap">
+    <svg id="chart"></svg>
+    <div class="hint" style="position:absolute;bottom:6px;left:50%;transform:translateX(-50%)">
+      Click any arc to zoom · Click centre to go up
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <!-- Breadcrumb -->
+    <div class="info-card" id="breadcrumb-card">
+      <div class="bc-title" style="font-size:0.7rem;color:var(--muted);margin-bottom:6px">CURRENT VIEW</div>
+      <div class="breadcrumb" id="breadcrumb"></div>
+    </div>
+
+    <!-- Hovered node info -->
+    <div class="info-card" id="info-card">
+      <div class="ic-title" id="ic-name">Hover an arc</div>
+      <div id="ic-body" style="color:var(--muted);font-size:0.72rem">—</div>
+    </div>
+
+    <!-- Legend -->
+    <div class="info-card">
+      <div style="font-size:0.7rem;color:var(--muted);margin-bottom:8px">LEGEND</div>
+      <div class="legend" id="legend"></div>
+    </div>
+  </div>
+</div>
+
+<div id="tooltip"></div>
+
+<script src="../public/vendor/d3.min.js"></script>
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+var appData   = null;
+var colorMode = 'region';
+var currentRoot = null;   // current zoom root node
+var fullRoot    = null;   // d3 hierarchy root
+
+// ── Region colour scale ───────────────────────────────────────────────────────
+var REGION_COLORS = {
+  'East Asia & Pacific':        '#3b82f6',
+  'Europe & Central Asia':      '#8b5cf6',
+  'Latin America & Caribbean':  '#f59e0b',
+  'Middle East & North Africa': '#ec4899',
+  'North America':              '#10b981',
+  'South Asia':                 '#ef4444',
+  'Sub-Saharan Africa':         '#f97316'
+};
+
+// Sequential scales for metric colouring
+var SCALES = {
+  gdpPerCapita: d3.scaleSequential(d3.interpolateYlGnBu).domain([0, 70000]),
+  lifeExp:      d3.scaleSequential(d3.interpolateRdYlGn).domain([45, 85]),
+  fertility:    d3.scaleSequential(d3.interpolateRdPu).domain([1, 7])
+};
+
+function arcColor(d) {
+  if (colorMode === 'region') {
+    // Walk up to find region
+    var node = d;
+    while (node.depth > 1) node = node.parent;
+    return REGION_COLORS[node.data.name] || '#6b7280';
+  }
+  var val = d.data[colorMode];
+  return val !== null ? SCALES[colorMode](val) : '#374151';
+}
+
+// ── Number formatting ─────────────────────────────────────────────────────────
+function fmtGdp(n) {
+  if (!n) return '—';
+  if (n >= 1e12) return '$' + (n/1e12).toFixed(2) + 'T';
+  if (n >= 1e9)  return '$' + (n/1e9).toFixed(1)  + 'B';
+  return '$' + (n/1e6).toFixed(0) + 'M';
+}
+function fmtPop(n) {
+  if (!n) return '—';
+  if (n >= 1e9) return (n/1e9).toFixed(2) + 'B';
+  if (n >= 1e6) return (n/1e6).toFixed(1) + 'M';
+  if (n >= 1e3) return (n/1e3).toFixed(0) + 'K';
+  return String(n);
+}
+
+// ── SVG setup ─────────────────────────────────────────────────────────────────
+var SIZE   = 520;
+var RADIUS = SIZE / 2;
+
+var svg = d3.select('#chart')
+  .attr('width',  SIZE)
+  .attr('height', SIZE)
+  .attr('viewBox', [-RADIUS, -RADIUS, SIZE, SIZE].join(' '));
+
+// Clip circle
+svg.append('defs').append('clipPath').attr('id', 'circle-clip')
+  .append('circle').attr('r', RADIUS);
+
+var gArcs   = svg.append('g').attr('clip-path', 'url(#circle-clip)');
+var gLabels = svg.append('g').attr('pointer-events', 'none');
+var gCenter = svg.append('g').attr('pointer-events', 'none');
+
+// ── Arc generator ─────────────────────────────────────────────────────────────
+var arc = d3.arc()
+  .startAngle(d  => d.x0)
+  .endAngle(d    => d.x1)
+  .padAngle(d    => Math.min((d.x1 - d.x0) / 2, 0.005))
+  .padRadius(RADIUS * 0.15)
+  .innerRadius(d => Math.sqrt(d.y0) * RADIUS * 0.52)
+  .outerRadius(d => Math.max(Math.sqrt(d.y0) * RADIUS * 0.52, Math.sqrt(d.y1) * RADIUS * 0.52 - 1));
+
+// ── Build hierarchy ───────────────────────────────────────────────────────────
+function buildHierarchy(treeData) {
+  var root = d3.hierarchy(treeData)
+    .sum(d => d.value || 0)
+    .sort((a, b) => b.value - a.value);
+
+  d3.partition().size([2 * Math.PI, RADIUS * RADIUS])(root);
+
+  // x0_orig for zoom transitions
+  root.each(d => { d.x0_orig = d.x0; d.x1_orig = d.x1; });
+  return root;
+}
+
+// ── Render / zoom ─────────────────────────────────────────────────────────────
+function arcVisible(d, zoomNode) {
+  return d.y1 <= (zoomNode.depth + 3) * (RADIUS * RADIUS / 3) &&
+         d.y0 >= zoomNode.y0 &&
+         d.x1  > d.x0;
+}
+
+function labelVisible(d, zoomNode) {
+  return arcVisible(d, zoomNode) && (d.x1 - d.x0) > 0.04;
+}
+
+function labelTransform(d) {
+  var x = (d.x0 + d.x1) / 2 * 180 / Math.PI;
+  var y = (Math.sqrt(d.y0) + Math.sqrt(d.y1)) / 2 * RADIUS * 0.52;
+  return `rotate(${x - 90}) translate(${y},0) rotate(${x < 180 ? 0 : 180})`;
+}
+
+var currentZoom = null;   // the node we're zoomed into
+
+function render(year, animate) {
+  if (!appData) return;
+  animate = animate !== false;
+
+  var treeData = appData.byYear[year];
+  if (!treeData) return;
+
+  fullRoot    = buildHierarchy(treeData);
+  currentZoom = fullRoot;  // start at root
+
+  drawSunburst(fullRoot, animate);
+  updateBreadcrumb([fullRoot]);
+  updateCenterText(fullRoot);
+  updateLegend();
+}
+
+function drawSunburst(zoomNode, animate) {
+  var t = d3.transition().duration(animate ? 750 : 0).ease(d3.easeCubicInOut);
+
+  // ── Arcs ───────────────────────────────────────────────────────────────────
+  // Compute zoom transform: remap zoomNode's angle range to full circle
+  var xScale = d3.scaleLinear()
+    .domain([zoomNode.x0, zoomNode.x1])
+    .range([0, 2 * Math.PI])
+    .clamp(true);
+
+  var yScale = d3.scaleLinear()
+    .domain([zoomNode.y0, 1])
+    .range([zoomNode.depth ? 40 : 0, RADIUS * RADIUS]);
+
+  var arcZoomed = d3.arc()
+    .startAngle(d  => xScale(d.x0))
+    .endAngle(d    => xScale(d.x1))
+    .padAngle(d    => Math.min((xScale(d.x1) - xScale(d.x0)) / 2, 0.005))
+    .padRadius(RADIUS * 0.15)
+    .innerRadius(d => Math.max(0, Math.sqrt(yScale(d.y0)) * (RADIUS / Math.sqrt(RADIUS * RADIUS)) * RADIUS))
+    .outerRadius(d => Math.max(
+      Math.sqrt(yScale(d.y0)) * (RADIUS / Math.sqrt(RADIUS * RADIUS)) * RADIUS,
+      Math.sqrt(yScale(d.y1)) * (RADIUS / Math.sqrt(RADIUS * RADIUS)) * RADIUS - 1
+    ));
+
+  // Simpler approach: use d3.partition's built-in zoom via tween
+  // Re-partition just the zoomNode's subtree mapped to full circle
+  var allNodes = fullRoot.descendants().slice(1);
+
+  var sel = gArcs.selectAll('.arc').data(allNodes, d => d.data.name + (d.data.code || '') + d.depth);
+
+  var enterSel = sel.enter().append('g').attr('class', 'arc');
+  enterSel.append('path')
+    .attr('fill-opacity', 0)
+    .attr('fill', d => arcColor(d))
+    .on('click',     onArcClick)
+    .on('mousemove', onArcHover)
+    .on('mouseleave',onArcLeave);
+
+  var merged = enterSel.merge(sel);
+
+  // Remap angles for zoom
+  function getAngles(d) {
+    var x0 = xScale(d.x0), x1 = xScale(d.x1);
+    return { x0, x1 };
+  }
+
+  merged.select('path')
+    .attr('fill', d => arcColor(d))
+    .transition(t)
+    .attr('fill-opacity', d => arcVisible(d, zoomNode) ? (d.children ? 0.88 : 0.75) : 0)
+    .attrTween('d', function(d) {
+      var ang0 = { x0: xScale(d.x0), x1: xScale(d.x1), y0: d.y0, y1: d.y1 };
+      var arcFn = d3.arc()
+        .startAngle(dd => dd.x0).endAngle(dd => dd.x1)
+        .padAngle(dd => Math.min((dd.x1 - dd.x0) / 2, 0.005))
+        .padRadius(RADIUS * 0.15)
+        .innerRadius(dd => Math.max(0, Math.sqrt(yScale(dd.y0)) * 0.52 * RADIUS))
+        .outerRadius(dd => Math.max(
+          Math.sqrt(yScale(dd.y0)) * 0.52 * RADIUS,
+          Math.sqrt(yScale(dd.y1)) * 0.52 * RADIUS - 1
+        ));
+      return function(t2) {
+        var cx0 = xScale(d.x0), cx1 = xScale(d.x1);
+        return arcFn({ x0: cx0, x1: cx1, y0: d.y0, y1: d.y1 });
+      };
+    });
+
+  sel.exit().remove();
+
+  // ── Arc labels ─────────────────────────────────────────────────────────────
+  var lblSel = gLabels.selectAll('.arc-label')
+    .data(allNodes, d => d.data.name + (d.data.code || '') + d.depth);
+
+  var lblEnter = lblSel.enter().append('text').attr('class', 'arc-label')
+    .attr('dy', '0.35em').attr('text-anchor', 'middle').attr('fill-opacity', 0);
+
+  lblEnter.merge(lblSel)
+    .text(d => {
+      if (!labelVisible(d, zoomNode)) return '';
+      var span = xScale(d.x1) - xScale(d.x0);
+      var mid  = (Math.sqrt(yScale(d.y0)) + Math.sqrt(yScale(d.y1))) / 2 * 0.52 * RADIUS;
+      var maxChars = Math.floor(span * mid / 5.5);
+      var label = d.depth >= 3 ? (d.data.code || d.data.name) : d.data.name;
+      if (label.length > maxChars && maxChars > 2) label = label.slice(0, maxChars - 1) + '…';
+      return label;
+    })
+    .attr('font-size', d => {
+      var depth = d.depth - (zoomNode.depth || 0);
+      return depth <= 1 ? '11px' : depth === 2 ? '9px' : '8px';
+    })
+    .transition(t)
+    .attr('fill-opacity', d => labelVisible(d, zoomNode) ? 1 : 0)
+    .attr('transform', d => {
+      var x = (xScale(d.x0) + xScale(d.x1)) / 2 * 180 / Math.PI;
+      var y = (Math.sqrt(yScale(d.y0)) + Math.sqrt(yScale(d.y1))) / 2 * 0.52 * RADIUS;
+      return `rotate(${x - 90}) translate(${y},0) rotate(${x < 180 ? 0 : 180})`;
+    });
+
+  lblSel.exit().remove();
+
+  // ── Center text ────────────────────────────────────────────────────────────
+  updateCenterText(zoomNode);
+  currentZoom = zoomNode;
+}
+
+function updateCenterText(node) {
+  gCenter.selectAll('*').remove();
+
+  // Click target for going up
+  gCenter.append('circle')
+    .attr('r', RADIUS * 0.24)
+    .attr('fill', 'transparent')
+    .attr('cursor', node.parent ? 'pointer' : 'default')
+    .on('click', () => { if (node.parent) zoomTo(node.parent); });
+
+  var d = node.data;
+  var lines = [];
+  if (node.depth === 0) {
+    lines = [
+      { text: 'WORLD', size: 13, weight: 800, color: '#f0c040', dy: -26 },
+      { text: fmtGdp(d.gdp), size: 12, weight: 700, color: '#e2e8f0', dy: -8 },
+      { text: 'GDP ' + (d.year || ''), size: 9, weight: 400, color: '#64748b', dy: 8 },
+      { text: fmtPop(d.population), size: 10, weight: 600, color: '#94a3b8', dy: 22 },
+      { text: d.lifeExp ? d.lifeExp + ' yrs' : '', size: 9, weight: 400, color: '#64748b', dy: 36 },
+    ];
+  } else {
+    var shortName = d.name.length > 14 ? d.name.split(' ').slice(0,2).join(' ') : d.name;
+    lines = [
+      { text: shortName.toUpperCase(), size: 10, weight: 800, color: '#f0c040', dy: -28 },
+      { text: fmtGdp(d.gdp || null), size: 12, weight: 700, color: '#e2e8f0', dy: -10 },
+      { text: 'GDP', size: 8, weight: 400, color: '#64748b', dy: 4 },
+      { text: fmtPop(d.population), size: 10, weight: 600, color: '#94a3b8', dy: 18 },
+      { text: d.lifeExp ? '♥ ' + d.lifeExp + ' yrs' : '', size: 8, weight: 400, color: '#64748b', dy: 31 },
+      { text: node.parent ? '↑ click to go up' : '', size: 8, weight: 400, color: '#475569', dy: 48 },
+    ];
+  }
+
+  lines.filter(l => l.text).forEach(l => {
+    gCenter.append('text').attr('class', 'centre-text')
+      .attr('y', l.dy).attr('font-size', l.size + 'px')
+      .attr('font-weight', l.weight).attr('fill', l.color)
+      .attr('text-anchor', 'middle').attr('dominant-baseline', 'middle')
+      .text(l.text);
+  });
+}
+
+// ── Zoom ──────────────────────────────────────────────────────────────────────
+function zoomTo(node) {
+  drawSunburst(node, true);
+  // Build breadcrumb path
+  var path = [];
+  var n = node;
+  while (n) { path.unshift(n); n = n.parent; }
+  updateBreadcrumb(path);
+}
+
+function onArcClick(event, d) {
+  if (d.children) zoomTo(d);
+}
+
+// ── Hover ─────────────────────────────────────────────────────────────────────
+function onArcHover(event, d) {
+  var dt = d.data;
+  // update sidebar card
+  document.getElementById('ic-name').textContent = dt.name;
+  var rows = [
+    ['GDP',        fmtGdp(dt.gdp  || (d.value ? d.value : null))],
+    ['Population', fmtPop(dt.population)],
+    ['GDP/capita', dt.gdpPerCapita ? '$' + dt.gdpPerCapita.toLocaleString() : '—'],
+    ['Life exp.',  dt.lifeExp   ? dt.lifeExp   + ' yrs' : '—'],
+    ['Fertility',  dt.fertility ? dt.fertility + ' births/w' : '—'],
+  ];
+  if (dt.region)  rows.push(['Region', dt.region]);
+  if (dt.income && dt.income !== dt.name) rows.push(['Income', dt.income]);
+
+  document.getElementById('ic-body').innerHTML = rows.map(r =>
+    `<div class="ic-row"><span>${r[0]}</span><span>${r[1]}</span></div>`
+  ).join('');
+
+  // tooltip
+  var pct = fullRoot.value ? (d.value / fullRoot.value * 100).toFixed(1) + '%' : '—';
+  var tt  = document.getElementById('tooltip');
+  tt.innerHTML = `<b>${dt.name}</b>` +
+    rows.map(r => `<div class="tt-row"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('') +
+    `<div class="tt-row"><span>World GDP share</span><span>${pct}</span></div>`;
+  tt.classList.add('show');
+  tt.style.left = (event.clientX + 16) + 'px';
+  tt.style.top  = (event.clientY - 10) + 'px';
+}
+
+function onArcLeave() {
+  document.getElementById('tooltip').classList.remove('show');
+}
+
+// ── Breadcrumb ────────────────────────────────────────────────────────────────
+function updateBreadcrumb(path) {
+  var bc = document.getElementById('breadcrumb');
+  bc.innerHTML = path.map((n, i) => {
+    var isLast = i === path.length - 1;
+    return (i > 0 ? '<span class="bc-sep"> › </span>' : '') +
+      `<span class="bc-item" data-depth="${i}">${n.data.name}</span>`;
+  }).join('');
+
+  bc.querySelectorAll('.bc-item').forEach(function(el) {
+    el.addEventListener('click', function() {
+      var depth = +el.dataset.depth;
+      zoomTo(path[depth]);
+    });
+  });
+}
+
+// ── Legend ────────────────────────────────────────────────────────────────────
+function updateLegend() {
+  var legend = document.getElementById('legend');
+  if (colorMode === 'region') {
+    legend.innerHTML = Object.entries(REGION_COLORS).map(([name, color]) =>
+      `<div class="legend-item">
+        <div class="legend-swatch" style="background:${color}"></div>
+        <span>${name}</span>
+      </div>`
+    ).join('');
+  } else {
+    var labels = {
+      gdpPerCapita: ['Low ($0)', 'High ($70k+)'],
+      lifeExp:      ['45 yrs', '85 yrs'],
+      fertility:    ['1 birth/w', '7 births/w']
+    };
+    var scale = SCALES[colorMode];
+    var stops = d3.range(0, 1.01, 0.2).map(t => scale(scale.domain()[0] + t * (scale.domain()[1] - scale.domain()[0])));
+    var grad  = `linear-gradient(to right, ${stops.join(',')})`;
+    var lbl   = labels[colorMode];
+    legend.innerHTML = `
+      <div style="height:10px;border-radius:3px;background:${grad};margin-bottom:4px"></div>
+      <div style="display:flex;justify-content:space-between;font-size:0.68rem;color:var(--muted)">
+        <span>${lbl[0]}</span><span>${lbl[1]}</span>
+      </div>`;
+  }
+}
+
+// ── Year select ───────────────────────────────────────────────────────────────
+function populateYears(years) {
+  var sel = document.getElementById('year-select');
+  years.forEach(y => {
+    var opt = document.createElement('option');
+    opt.value = y; opt.textContent = y;
+    if (y === 2020) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  sel.addEventListener('change', function() {
+    fullRoot = null; currentZoom = null;
+    render(+this.value, false);
+  });
+}
+
+// ── Wire controls ─────────────────────────────────────────────────────────────
+document.getElementById('color-mode-group').addEventListener('click', function(e) {
+  var btn = e.target.closest('.btn');
+  if (!btn) return;
+  colorMode = btn.dataset.mode;
+  document.querySelectorAll('#color-mode-group .btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  // Recolour without full rebuild
+  gArcs.selectAll('.arc path').attr('fill', d => arcColor(d));
+  updateLegend();
+});
+
+document.getElementById('btn-reset').addEventListener('click', function() {
+  if (fullRoot) zoomTo(fullRoot);
+});
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+fetch('../public/data/sunburst.json')
+  .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+  .then(data => {
+    appData = data;
+    populateYears(data.years);
+    render(2020, false);
+  })
+  .catch(err => {
+    document.getElementById('chart-wrap').innerHTML =
+      '<div style="color:#ef4444;padding:40px;font-size:0.85rem">' +
+      '⚠️ Could not load sunburst.json<br><br>' +
+      '1. Run: <code>node scripts/prepare-sunburst.mjs</code><br>' +
+      '2. Run: <code>npm run serve</code> from project root<br>' +
+      'Error: ' + err.message + '</div>';
+  });
+</script>
+</body>
+</html>
