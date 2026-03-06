@@ -7,6 +7,7 @@
         <RouterLink class="nav-link" to="/chart1">Trade Flows</RouterLink>
         <RouterLink class="nav-link" to="/chart2">GDP Over Time</RouterLink>
         <RouterLink class="nav-link" to="/chart3">Population</RouterLink>
+        
       </div>
     </div>
   </nav>
